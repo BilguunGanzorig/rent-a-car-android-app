@@ -1,34 +1,52 @@
 <resources>
     <string name="app_name">Rent A Car Intent</string>
     <string name="dark_mode">Dark Mode</string>
-    <string name="search_hint">Search cars...</string>
+    <string name="search_hint">Search cars…</string>
 
     <string name="balance">Balance: 500 cr</string>
     <string name="balance_fmt">Balance: %1$d cr</string>
 
+    <!-- Placeholders shown in the layout editor / before data loads -->
     <string name="name">Name</string>
     <string name="model_year">Model • Year</string>
     <string name="km">0 km</string>
-    <string name="km_fmt">%1$,d km</string>
-
     <string name="cost">0 cr / day</string>
-    <string name="cost_per_day_fmt">%1$d cr / day</string>
+    <string name="no_cars">No cars available</string>
 
-    <string name="favorite">Favorite</string>
+    <!-- Formats -->
+    <string name="km_fmt">%1$,d km</string>
+    <string name="cost_per_day_fmt">%1$d cr / day</string>
+    <string name="model_year_fmt">%1$s • %2$d</string>
+    <string name="year_fmt">%1$d</string>
+    <string name="car_title_fmt">%1$s %2$s</string>
+    <string name="car_full_fmt">%1$s %2$s %3$d</string>
+    <string name="rental_title_fmt">%1$s %2$s (%3$d)</string>
+    <!-- %1$s is the "N days" plural below -->
+    <string name="rental_meta_fmt">%1$s • %2$d cr total</string>
+    <plurals name="days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+
     <string name="next">Next</string>
     <string name="rent">Rent</string>
-    <string name="favorites">Favorites</string>
+    <string name="favorites">Favourites</string>
     <string name="my_rentals">My Rentals</string>
+    <string name="add_to_favorites">Add to favourites</string>
+    <string name="remove_from_favorites">Remove from favourites</string>
 
     <string name="back">Back</string>
     <string name="save">Save</string>
 
     <string name="added_to_favorites">Added to favourites</string>
+    <string name="removed_from_favorites">Removed from favourites</string>
     <string name="booked">Booked!</string>
     <string name="not_booked">Not booked</string>
     <string name="err_limit_400">Each booking must be ≤ 400 credits.</string>
     <string name="err_insufficient">Insufficient balance.</string>
+    <string name="err_already_rented">This car is already rented.</string>
 
+    <string name="sort_default">Sort: Default order</string>
     <string name="sort_rating">Sort: Rating (high → low)</string>
     <string name="sort_year">Sort: Year (newest → oldest)</string>
     <string name="sort_cost">Sort: Cost (low → high)</string>

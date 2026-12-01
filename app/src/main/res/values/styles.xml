@@ -10,12 +10,8 @@
         <item name="android:textSize">14sp</item>
     </style>
 
-    <!-- Material buttons (simple, Material3-safe) -->
-    <style name="ButtonPrimary" parent="Widget.Material3.Button">
-        <item name="android:layout_marginStart">8dp</item>
-    </style>
-
-    <style name="ButtonSecondary" parent="Widget.Material3.Button">
+    <!-- Buttons on the car card -->
+    <style name="CardButton" parent="Widget.Material3.Button">
         <item name="android:layout_marginStart">8dp</item>
     </style>
 

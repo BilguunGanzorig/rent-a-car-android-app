@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -16,7 +18,7 @@
             android:layout_height="200dp"
             android:scaleType="centerCrop"
             android:src="@drawable/car_placeholder"
-            android:contentDescription="@string/name" />
+            android:contentDescription="@null" />
 
         <TextView
             android:id="@+id/tvTitle"
@@ -25,13 +27,13 @@
             android:textStyle="bold"
             android:textSize="20sp"
             android:layout_marginTop="12dp"
-            android:text="Title" />
+            tools:text="Toyota Corolla" />
 
         <TextView
             android:id="@+id/tvSubtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Year" />
+            tools:text="2020" />
 
         <RatingBar
             android:id="@+id/ratingBarDetail"
@@ -47,21 +49,21 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="0 km" />
+            tools:text="42,000 km" />
 
         <TextView
             android:id="@+id/tvDailyCost"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="0 cr / day" />
+            tools:text="55 cr / day" />
 
         <TextView
             android:id="@+id/tvDays"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="1" />
+            tools:text="1 day • 55 cr total" />
 
         <com.google.android.material.slider.Slider
             android:id="@+id/sliderDays"

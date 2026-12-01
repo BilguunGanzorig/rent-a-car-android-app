@@ -5,13 +5,15 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import edu.swin.rentacar.model.Car
 
+/** Horizontal list of favourite cars. Data comes from [RentalViewModel.favorites]. */
 class FavoriteAdapter(
-    private val items: MutableList<Car>,
     private val onClick: (Car) -> Unit
-) : RecyclerView.Adapter<FavoriteAdapter.VH>() {
+) : ListAdapter<Car, FavoriteAdapter.VH>(DIFF) {
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val img: ImageView = v.findViewById(R.id.imgFav)
@@ -25,39 +27,21 @@ class FavoriteAdapter(
     }
 
     override fun onBindViewHolder(holder: VH, position: Int) {
-        val car = items[position]
+        val car = getItem(position)
+        val ctx = holder.itemView.context
         holder.img.setImageResource(car.imageRes)
-        holder.title.text = "${car.name} ${car.model}"
+        holder.title.text = ctx.getString(R.string.car_title_fmt, car.name, car.model)
+        holder.itemView.contentDescription = holder.title.text
         holder.itemView.setOnClickListener { onClick(car) }
     }
 
-    override fun getItemCount(): Int = items.size
+    /** Car at an adapter position, or null if out of range (used by swipe). */
+    fun carAt(position: Int): Car? = currentList.getOrNull(position)
 
-    /** Add if not already present. */
-    fun addUnique(car: Car) {
-        if (items.none { it.id == car.id }) {
-            items.add(car)
-            notifyItemInserted(items.lastIndex)
+    private companion object {
+        val DIFF = object : DiffUtil.ItemCallback<Car>() {
+            override fun areItemsTheSame(a: Car, b: Car) = a.id == b.id
+            override fun areContentsTheSame(a: Car, b: Car) = a == b
         }
     }
-
-    /** Remove by object (if present). */
-    fun remove(car: Car) {
-        val idx = items.indexOfFirst { it.id == car.id }
-        if (idx >= 0) {
-            items.removeAt(idx)
-            notifyItemRemoved(idx)
-        }
-    }
-
-    /** Remove by adapter position (used by swipe). */
-    fun removeAt(position: Int) {
-        if (position in 0 until items.size) {
-            items.removeAt(position)
-            notifyItemRemoved(position)
-        }
-    }
-
-    /** Check if a car with this id is in favourites. */
-    fun contains(id: String): Boolean = items.any { it.id == id }
 }

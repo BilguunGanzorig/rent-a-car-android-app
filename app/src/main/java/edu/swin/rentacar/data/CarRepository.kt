@@ -3,9 +3,12 @@ package edu.swin.rentacar.data
 import edu.swin.rentacar.R
 import edu.swin.rentacar.model.Car
 
+/**
+ * Fixed catalogue of cars. This list is never mutated: which cars are currently
+ * available is derived in [edu.swin.rentacar.RentalViewModel] from the active rentals.
+ */
 object CarRepository {
-    /** In-memory cars (5 total). Replace images with your own drawables. */
-    val cars: MutableList<Car> = mutableListOf(
+    val cars: List<Car> = listOf(
         Car(
             id = "1", name = "Toyota", model = "Corolla", year = 2020,
             rating = 4.5f, kilometres = 42000, dailyCost = 55,
@@ -32,4 +35,6 @@ object CarRepository {
             imageRes = R.drawable.car_model3
         )
     )
+
+    fun byId(id: String): Car? = cars.firstOrNull { it.id == id }
 }
