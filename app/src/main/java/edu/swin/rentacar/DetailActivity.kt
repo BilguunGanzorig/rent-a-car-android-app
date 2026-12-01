@@ -2,100 +2,102 @@ package edu.swin.rentacar
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.RatingBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.IntentCompat
 import com.google.android.material.slider.Slider
+import edu.swin.rentacar.model.BookingRules
 import edu.swin.rentacar.model.Car
 
+/**
+ * Lets the user pick 1–7 days for a car. Returns RESULT_OK with the car and days on Save;
+ * Back (button or system back) returns RESULT_CANCELED, which MainActivity treats as "not booked".
+ */
 class DetailActivity : AppCompatActivity() {
 
-    private lateinit var img: ImageView
-    private lateinit var tvTitle: TextView
-    private lateinit var tvSubtitle: TextView
-    private lateinit var rating: RatingBar
-    private lateinit var tvKm: TextView
-    private lateinit var tvDaily: TextView
-    private lateinit var tvDays: TextView
+    private lateinit var tvSummary: TextView
     private lateinit var sliderDays: Slider
-    private lateinit var btnBack: Button
-    private lateinit var btnSave: Button
 
     private lateinit var car: Car
-    private var balance: Int = 500
-    private val perBookingLimit = 400
+    private var balance: Int = BookingRules.STARTING_BALANCE
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        val passedCar = IntentCompat.getParcelableExtra(intent, MainActivity.EXTRA_CAR, Car::class.java)
+        if (passedCar == null) {
+            // Launched without a car: nothing to show.
+            finish()
+            return
+        }
+        car = passedCar
+        balance = intent.getIntExtra(MainActivity.EXTRA_BALANCE, BookingRules.STARTING_BALANCE)
+
         setContentView(R.layout.activity_detail)
+        findViewById<View>(R.id.root).applySystemBarPadding()
 
-        img = findViewById(R.id.imgCarDetail)
-        tvTitle = findViewById(R.id.tvTitle)
-        tvSubtitle = findViewById(R.id.tvSubtitle)
-        rating = findViewById(R.id.ratingBarDetail)
-        tvKm = findViewById(R.id.tvKmDetail)
-        tvDaily = findViewById(R.id.tvDailyCost)
-        tvDays = findViewById(R.id.tvDays)
+        findViewById<ImageView>(R.id.imgCarDetail).apply {
+            setImageResource(car.imageRes)
+            contentDescription = getString(R.string.car_full_fmt, car.name, car.model, car.year)
+        }
+        findViewById<TextView>(R.id.tvTitle).text =
+            getString(R.string.car_title_fmt, car.name, car.model)
+        findViewById<TextView>(R.id.tvSubtitle).text = getString(R.string.year_fmt, car.year)
+        findViewById<RatingBar>(R.id.ratingBarDetail).rating = car.rating
+        findViewById<TextView>(R.id.tvKmDetail).text = getString(R.string.km_fmt, car.kilometres)
+        findViewById<TextView>(R.id.tvDailyCost).text =
+            getString(R.string.cost_per_day_fmt, car.dailyCost)
+
+        tvSummary = findViewById(R.id.tvDays)
         sliderDays = findViewById(R.id.sliderDays)
-        btnBack = findViewById(R.id.btnBack)
-        btnSave = findViewById(R.id.btnSave)
+        sliderDays.valueFrom = BookingRules.MIN_DAYS.toFloat()
+        sliderDays.valueTo = BookingRules.MAX_DAYS.toFloat()
+        // The slider restores its own value after rotation; the listener keeps the summary in sync.
+        sliderDays.addOnChangeListener { _, _, _ -> updateSummary() }
+        updateSummary()
 
-        car = intent.getParcelableExtra(MainActivity.EXTRA_CAR)!!
-        balance = intent.getIntExtra("balance", 500)
-
-        img.setImageResource(car.imageRes)
-        tvTitle.text = "${car.name} ${car.model}"
-        tvSubtitle.text = "${car.year}"
-        rating.rating = car.rating
-        tvKm.text = getString(R.string.km_fmt, car.kilometres)
-        tvDaily.text = getString(R.string.cost_per_day_fmt, car.dailyCost)
-
-        // Ensure slider is 1..7 and label shows current
-        sliderDays.value = 1f
-        tvDays.text = sliderDays.value.toInt().toString()
-        sliderDays.addOnChangeListener { _, value, _ ->
-            tvDays.text = value.toInt().toString()
-        }
-
-        btnBack.setOnClickListener {
-            setResult(RESULT_OK, Intent().apply {
-                putExtra(MainActivity.EXTRA_CAR, car)
-                putExtra(MainActivity.EXTRA_DAYS, 1)
-                putExtra(MainActivity.EXTRA_RENTED, false)
-            })
+        findViewById<Button>(R.id.btnBack).setOnClickListener {
+            setResult(RESULT_CANCELED)
             finish()
         }
 
-        btnSave.setOnClickListener {
-            val days = sliderDays.value.toInt()
-            val total = car.dailyCost * days
-
-            if (total > perBookingLimit) {
-                Toast.makeText(this, getString(R.string.err_limit_400), Toast.LENGTH_LONG).show()
-                return@setOnClickListener
-            }
-            if (total > balance) {
-                Toast.makeText(this, getString(R.string.err_insufficient), Toast.LENGTH_LONG).show()
-                return@setOnClickListener
-            }
-
-            setResult(RESULT_OK, Intent().apply {
-                putExtra(MainActivity.EXTRA_CAR, car)
-                putExtra(MainActivity.EXTRA_DAYS, days)
-                putExtra(MainActivity.EXTRA_RENTED, true)
-            })
-            finish()
-        }
+        findViewById<Button>(R.id.btnSave).setOnClickListener { save() }
     }
 
-    override fun onBackPressed() {
+    private fun selectedDays() = sliderDays.value.toInt()
+
+    private fun updateSummary() {
+        val days = selectedDays()
+        tvSummary.text = getString(
+            R.string.rental_meta_fmt,
+            resources.getQuantityString(R.plurals.days, days, days),
+            BookingRules.totalCost(car, days)
+        )
+    }
+
+    private fun save() {
+        val days = selectedDays()
+        val error = when (BookingRules.check(car, days, balance)) {
+            BookingRules.Result.OK -> null
+            BookingRules.Result.OVER_LIMIT -> R.string.err_limit_400
+            BookingRules.Result.INSUFFICIENT_BALANCE -> R.string.err_insufficient
+            BookingRules.Result.ALREADY_RENTED -> R.string.err_already_rented
+            BookingRules.Result.INVALID_DAYS -> R.string.not_booked
+        }
+        if (error != null) {
+            Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+            return
+        }
         setResult(RESULT_OK, Intent().apply {
             putExtra(MainActivity.EXTRA_CAR, car)
-            putExtra(MainActivity.EXTRA_DAYS, 1)
-            putExtra(MainActivity.EXTRA_RENTED, false)
+            putExtra(MainActivity.EXTRA_DAYS, days)
         })
         finish()
     }

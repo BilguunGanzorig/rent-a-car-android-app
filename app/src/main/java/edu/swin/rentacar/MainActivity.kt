@@ -1,24 +1,38 @@
 package edu.swin.rentacar
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.widget.*
+import android.view.View
+import android.widget.Button
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.RatingBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.SearchView
+import androidx.core.content.IntentCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.materialswitch.MaterialSwitch
-import edu.swin.rentacar.data.CarRepository
+import edu.swin.rentacar.model.BookingRules
 import edu.swin.rentacar.model.Car
-import edu.swin.rentacar.model.Rental
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var toolbar: MaterialToolbar
+    /** All screen state lives here so it survives rotation and the dark-mode toggle. */
+    private val vm: RentalViewModel by viewModels()
+
     private lateinit var tvBalance: TextView
     private lateinit var switchTheme: MaterialSwitch
     private lateinit var searchView: SearchView
@@ -33,30 +47,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnNext: Button
     private lateinit var btnRent: Button
 
-    private lateinit var rvFavorites: RecyclerView
     private lateinit var favAdapter: FavoriteAdapter
-
-    private lateinit var rvRentals: RecyclerView
     private lateinit var rentedAdapter: RentedAdapter
-    private val rentals = mutableListOf<Rental>()
 
-    private var currentIndex = 0
-    private var visibleCars: MutableList<Car> = CarRepository.cars.toMutableList()
-    private var creditBalance = 500
+    private val detailLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(), ::onDetailResult
+    )
 
     companion object {
-        const val REQ_DETAIL = 1001
         const val EXTRA_CAR = "extra_car"
         const val EXTRA_DAYS = "extra_days"
-        const val EXTRA_RENTED = "extra_rented"
+        const val EXTRA_BALANCE = "extra_balance"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        findViewById<View>(R.id.root).applySystemBarPadding()
 
-        toolbar = findViewById(R.id.toolbar)
-        setSupportActionBar(toolbar)
+        setSupportActionBar(findViewById<MaterialToolbar>(R.id.toolbar))
 
         tvBalance = findViewById(R.id.tvBalance)
         switchTheme = findViewById(R.id.switchTheme)
@@ -73,177 +83,158 @@ class MainActivity : AppCompatActivity() {
         btnNext = findViewById(R.id.btnNext)
         btnRent = findViewById(R.id.btnRent)
 
-        // Favourites
-        rvFavorites = findViewById(R.id.rvFavorites)
-        favAdapter = FavoriteAdapter(mutableListOf()) { car ->
-            val pos = visibleCars.indexOfFirst { it.id == car.id }
-            if (pos >= 0) {
-                currentIndex = pos
-                showCar(visibleCars[currentIndex])
-            }
-        }
-        rvFavorites.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        rvFavorites.adapter = favAdapter
-
-        // My Rentals
-        rvRentals = findViewById(R.id.rvRentals)
-        rvRentals.layoutManager = LinearLayoutManager(this)
-        rentedAdapter = RentedAdapter(rentals)
-        rvRentals.adapter = rentedAdapter
-
-        // Swipe to remove from My Rentals WITH REFUND
-        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
-            0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
-        ) {
-            override fun onMove(
-                rv: RecyclerView, vh: RecyclerView.ViewHolder, tgt: RecyclerView.ViewHolder
-            ) = false
-
-            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {
-                val pos = vh.adapterPosition
-
-                // Read the rental first (so we know refund amount), then remove
-                val rental = rentedAdapter.itemAt(pos)
-                rentedAdapter.removeAt(pos)
-
-                if (rental != null) {
-                    val car = rental.car
-                    val refund = rental.totalCost
-
-                    // Refund credits
-                    creditBalance += refund
-                    refreshBalance()
-
-                    // Re-add the car to available + visible list (avoid duplicates)
-                    if (CarRepository.cars.none { it.id == car.id }) {
-                        CarRepository.cars.add(0, car)
-                    }
-                    if (visibleCars.none { it.id == car.id }) {
-                        visibleCars.add(0, car)
-                    }
-
-                    // Show the re-added car immediately
-                    currentIndex = 0
-                    showCar(visibleCars[currentIndex])
-                    updateButtonsEnabled()
-
-                    Toast.makeText(
-                        this@MainActivity,
-                        getString(R.string.refunded_fmt, refund),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-        }).attachToRecyclerView(rvRentals)
-
-        // Swipe to remove from Favorites (no credit changes)
-        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
-            0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
-        ) {
-            override fun onMove(
-                rv: RecyclerView, vh: RecyclerView.ViewHolder, tgt: RecyclerView.ViewHolder
-            ) = false
-
-            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {
-                val pos = vh.adapterPosition
-                favAdapter.removeAt(pos)
-                Toast.makeText(this@MainActivity, "Removed from favourites", Toast.LENGTH_SHORT).show()
-            }
-        }).attachToRecyclerView(rvFavorites)
-
-        refreshBalance()
-
-        if (visibleCars.isNotEmpty()) showCar(visibleCars[currentIndex]) else clearCard()
-        updateButtonsEnabled()
-
-        // Search by name/model
-        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean = false
-            override fun onQueryTextChange(newText: String?): Boolean {
-                val q = (newText ?: "").trim().lowercase()
-                visibleCars = if (q.isEmpty()) {
-                    CarRepository.cars.toMutableList()
-                } else {
-                    CarRepository.cars.filter {
-                        it.name.lowercase().contains(q) || it.model.lowercase().contains(q)
-                    }.toMutableList()
-                }
-                currentIndex = 0
-                if (visibleCars.isNotEmpty()) showCar(visibleCars[currentIndex]) else clearCard()
-                updateButtonsEnabled()
-                return true
-            }
-        })
-
-        // Dark mode toggle
-        switchTheme.setOnCheckedChangeListener { _, isChecked ->
-            val mode = if (isChecked)
-                androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
-            else
-                androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
-            androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(mode)
-        }
+        setUpFavorites()
+        setUpRentals()
+        setUpSearch()
+        setUpThemeSwitch()
 
         btnNext.setOnClickListener {
-            if (visibleCars.isEmpty()) return@setOnClickListener
-            currentIndex = (currentIndex + 1) % visibleCars.size
-            showCar(visibleCars[currentIndex])
+            vm.next()
+            render()
         }
 
         // Heart toggles favourites (add/remove)
         btnFavorite.setOnClickListener {
-            if (visibleCars.isEmpty()) return@setOnClickListener
-            val car = visibleCars[currentIndex]
-            if (favAdapter.contains(car.id)) {
-                favAdapter.remove(car)
-                Toast.makeText(this, "Removed from favourites", Toast.LENGTH_SHORT).show()
-            } else {
-                favAdapter.addUnique(car)
-                Toast.makeText(this, getString(R.string.added_to_favorites), Toast.LENGTH_SHORT).show()
-            }
+            val car = vm.currentCar ?: return@setOnClickListener
+            val added = vm.toggleFavorite(car.id)
+            toast(if (added) R.string.added_to_favorites else R.string.removed_from_favorites)
+            render()
         }
 
         btnRent.setOnClickListener {
-            if (visibleCars.isEmpty()) return@setOnClickListener
-            val car = visibleCars[currentIndex]
-            val intent = Intent(this, DetailActivity::class.java)
-            intent.putExtra(EXTRA_CAR, car)
-            intent.putExtra("balance", creditBalance)
-            startActivityForResult(intent, REQ_DETAIL)
+            val car = vm.currentCar ?: return@setOnClickListener
+            detailLauncher.launch(
+                Intent(this, DetailActivity::class.java)
+                    .putExtra(EXTRA_CAR, car)
+                    .putExtra(EXTRA_BALANCE, vm.balance)
+            )
+        }
+
+        render()
+    }
+
+    private fun setUpFavorites() {
+        val rvFavorites = findViewById<RecyclerView>(R.id.rvFavorites)
+        favAdapter = FavoriteAdapter { car ->
+            if (vm.focusCar(car.id)) syncSearchField()
+            render()
+        }
+        rvFavorites.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        rvFavorites.adapter = favAdapter
+
+        // The list scrolls horizontally, so swipe UP/DOWN to remove (left/right would fight scrolling).
+        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+            0, ItemTouchHelper.UP or ItemTouchHelper.DOWN
+        ) {
+            override fun onMove(
+                rv: RecyclerView, vh: RecyclerView.ViewHolder, tgt: RecyclerView.ViewHolder
+            ) = false
+
+            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {
+                val car = favAdapter.carAt(vh.bindingAdapterPosition)
+                if (car != null) {
+                    vm.removeFavorite(car.id)
+                    toast(R.string.removed_from_favorites)
+                }
+                render()
+            }
+        }).attachToRecyclerView(rvFavorites)
+    }
+
+    private fun setUpRentals() {
+        val rvRentals = findViewById<RecyclerView>(R.id.rvRentals)
+        rentedAdapter = RentedAdapter()
+        rvRentals.layoutManager = LinearLayoutManager(this)
+        rvRentals.adapter = rentedAdapter
+
+        // Swipe to cancel a rental, with refund
+        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+            0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
+        ) {
+            override fun onMove(
+                rv: RecyclerView, vh: RecyclerView.ViewHolder, tgt: RecyclerView.ViewHolder
+            ) = false
+
+            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {
+                val rental = vm.cancelRental(vh.bindingAdapterPosition)
+                if (rental != null) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(R.string.refunded_fmt, rental.totalCost),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                render()
+            }
+        }).attachToRecyclerView(rvRentals)
+    }
+
+    private fun setUpSearch() {
+        syncSearchField()
+        searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(query: String?): Boolean = false
+            override fun onQueryTextChange(newText: String?): Boolean {
+                vm.updateQuery(newText.orEmpty())
+                render()
+                return true
+            }
+        })
+    }
+
+    /** Make the search box match the ViewModel (e.g. after the query is cleared in code). */
+    private fun syncSearchField() {
+        if (searchView.query.toString() != vm.query) searchView.setQuery(vm.query, false)
+    }
+
+    private fun setUpThemeSwitch() {
+        val nightMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        switchTheme.isChecked = nightMask == Configuration.UI_MODE_NIGHT_YES
+        switchTheme.setOnCheckedChangeListener { _, isChecked ->
+            // Recreates the activity; state is safe in the ViewModel.
+            AppCompatDelegate.setDefaultNightMode(
+                if (isChecked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            )
         }
     }
 
-    private fun refreshBalance() {
-        tvBalance.text = getString(R.string.balance_fmt, creditBalance)
-    }
+    /** Pushes ViewModel state to every view. Called after each change. */
+    private fun render() {
+        tvBalance.text = getString(R.string.balance_fmt, vm.balance)
 
-    private fun formatKm(km: Int) = getString(R.string.km_fmt, km)
+        val car = vm.currentCar
+        if (car != null) showCar(car) else clearCard()
+        btnRent.isEnabled = car != null
+        btnNext.isEnabled = car != null
+        btnFavorite.isEnabled = car != null
+
+        favAdapter.submitList(vm.favorites)
+        rentedAdapter.submitList(vm.rentals)
+    }
 
     private fun showCar(car: Car) {
         imgCar.setImageResource(car.imageRes)
-        imgCar.contentDescription = "${car.name} ${car.model} ${car.year}"
+        imgCar.contentDescription = getString(R.string.car_full_fmt, car.name, car.model, car.year)
         tvName.text = car.name
-        tvModelYear.text = "${car.model} • ${car.year}"
+        tvModelYear.text = getString(R.string.model_year_fmt, car.model, car.year)
         ratingBar.rating = car.rating
-        tvKm.text = formatKm(car.kilometres)
+        tvKm.text = getString(R.string.km_fmt, car.kilometres)
         tvCost.text = getString(R.string.cost_per_day_fmt, car.dailyCost)
+
+        val fav = vm.isFavorite(car.id)
+        btnFavorite.setImageResource(if (fav) R.drawable.ic_heart else R.drawable.ic_heart_outline)
+        btnFavorite.contentDescription =
+            getString(if (fav) R.string.remove_from_favorites else R.string.add_to_favorites)
     }
 
     private fun clearCard() {
         imgCar.setImageResource(R.drawable.car_placeholder)
         imgCar.contentDescription = null
-        tvName.text = ""
+        tvName.text = getString(R.string.no_cars)
         tvModelYear.text = ""
         ratingBar.rating = 0f
         tvKm.text = ""
         tvCost.text = ""
-    }
-
-    private fun updateButtonsEnabled() {
-        val enabled = visibleCars.isNotEmpty()
-        btnRent.isEnabled = enabled
-        btnNext.isEnabled = enabled
-        btnFavorite.isEnabled = enabled
+        btnFavorite.setImageResource(R.drawable.ic_heart_outline)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -251,51 +242,48 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        val checkedId = when (vm.sort) {
+            RentalViewModel.Sort.NONE -> R.id.action_sort_default
+            RentalViewModel.Sort.RATING -> R.id.action_sort_rating
+            RentalViewModel.Sort.YEAR -> R.id.action_sort_year
+            RentalViewModel.Sort.COST -> R.id.action_sort_cost
+        }
+        menu.findItem(checkedId)?.isChecked = true
+        return super.onPrepareOptionsMenu(menu)
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.action_sort_rating -> visibleCars.sortByDescending { it.rating }
-            R.id.action_sort_year -> visibleCars.sortByDescending { it.year }
-            R.id.action_sort_cost -> visibleCars.sortBy { it.dailyCost }
+        val sort = when (item.itemId) {
+            R.id.action_sort_default -> RentalViewModel.Sort.NONE
+            R.id.action_sort_rating -> RentalViewModel.Sort.RATING
+            R.id.action_sort_year -> RentalViewModel.Sort.YEAR
+            R.id.action_sort_cost -> RentalViewModel.Sort.COST
             else -> return super.onOptionsItemSelected(item)
         }
-        currentIndex = 0
-        if (visibleCars.isNotEmpty()) showCar(visibleCars[currentIndex]) else clearCard()
-        updateButtonsEnabled()
+        vm.updateSort(sort)
+        render()
         return true
     }
 
-    @Deprecated("Using legacy result API for simplicity; optional to migrate to Activity Result API")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_DETAIL && resultCode == RESULT_OK && data != null) {
-            val rented = data.getBooleanExtra(EXTRA_RENTED, false)
-            val days = data.getIntExtra(EXTRA_DAYS, 1)
-            val car = data.getParcelableExtra<Car>(EXTRA_CAR) ?: return
-
-            if (rented) {
-                val total = car.dailyCost * days
-                creditBalance -= total
-                Toast.makeText(this, getString(R.string.booked), Toast.LENGTH_SHORT).show()
-
-                // Remove from available/visible and favourites
-                CarRepository.cars.removeAll { it.id == car.id }
-                visibleCars.removeAll { it.id == car.id }
-                favAdapter.remove(car)
-
-                // Track rental & show in "My Rentals"
-                rentedAdapter.add(Rental(car, days, total))
-
-                if (visibleCars.isNotEmpty()) {
-                    currentIndex %= visibleCars.size
-                    showCar(visibleCars[currentIndex])
-                } else {
-                    clearCard()
-                }
-                refreshBalance()
-                updateButtonsEnabled()
-            } else {
-                Toast.makeText(this, getString(R.string.not_booked), Toast.LENGTH_SHORT).show()
-            }
+    private fun onDetailResult(result: ActivityResult) {
+        val data = result.data
+        val car = data?.let { IntentCompat.getParcelableExtra(it, EXTRA_CAR, Car::class.java) }
+        if (result.resultCode != RESULT_OK || car == null) {
+            toast(R.string.not_booked)
+            return
         }
+        val days = data.getIntExtra(EXTRA_DAYS, BookingRules.MIN_DAYS)
+        val message = when (vm.book(car.id, days)) {
+            BookingRules.Result.OK -> R.string.booked
+            BookingRules.Result.OVER_LIMIT -> R.string.err_limit_400
+            BookingRules.Result.INSUFFICIENT_BALANCE -> R.string.err_insufficient
+            BookingRules.Result.ALREADY_RENTED -> R.string.err_already_rented
+            BookingRules.Result.INVALID_DAYS -> R.string.not_booked
+        }
+        toast(message)
+        render()
     }
+
+    private fun toast(resId: Int) = Toast.makeText(this, resId, Toast.LENGTH_SHORT).show()
 }

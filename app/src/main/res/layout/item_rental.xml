@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:orientation="horizontal"
     android:padding="8dp"
     android:layout_width="match_parent"
@@ -7,6 +8,7 @@
 
     <ImageView
         android:id="@+id/imgRent"
+        android:importantForAccessibility="no"
         android:layout_width="72dp"
         android:layout_height="56dp"
         android:scaleType="centerCrop"
@@ -24,13 +26,13 @@
             style="@style/TextHeadline"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Car Title" />
+            tools:text="Toyota Corolla (2020)" />
 
         <TextView
             android:id="@+id/tvRentMeta"
             style="@style/TextBody"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="3 days • 180 cr total" />
+            tools:text="3 days • 165 cr total" />
     </LinearLayout>
 </LinearLayout>

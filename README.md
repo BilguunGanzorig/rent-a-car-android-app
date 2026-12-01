@@ -1,5 +1,3 @@
-# RentACarIntent-A2-temp
-
 #  Rent A Car Intent – Assignment 2 (COS30017 Mobile Development)
 
 This project is a **two-activity Android app** built using **Kotlin** and **Android Studio**.  
@@ -12,7 +10,7 @@ It demonstrates the use of **Intents**, **Parcelable data transfer**, **multi-sc
 **App Name:** Rent A Car Intent  
 **Unit:** COS30017 – Mobile Development  
 **Student Name:** Bilguun Ganzorig  
-**GitHub Repository:** [https://github.com/BilguunGanzorig/RentACarIntent-A2-temp](https://github.com/BilguunGanzorig/RentACarIntent-A2-temp)
+**GitHub Repository:** [https://github.com/BilguunGanzorig/rent-a-car-android-app](https://github.com/BilguunGanzorig/rent-a-car-android-app)
 
 ---
 
@@ -35,40 +33,44 @@ This assignment demonstrates the ability to:
 - **Next** button cycles through cars.
 - **Rent** button launches a detail activity using a `Parcelable` intent.
 - **Credit balance** system (starts at 500 credits, enforces ≤ 400 per rental).
-- **Favourites** list (add/remove via heart toggle or swipe).
+- **Favourites** list (add/remove via the heart toggle, or swipe a favourite up/down).
 - **Search** cars by name or model.
-- **Sort** cars by rating, year, or cost (menu options).
+- **Sort** cars by rating, year, cost, or default order (menu options; combines with search).
 - **My Rentals** section displaying all booked cars with days and total cost.
-- **Swipe-to-remove** from both *Favourites* and *My Rentals*.
+- **Swipe-to-remove** from both *Favourites* and *My Rentals* (cancelling a rental refunds its credits).
 - **Dark mode toggle** – instantly switches theme across both activities.
 - **Toasts** notify user actions (added, booked, cancelled, removed).
 
 ###  Technical
 - Kotlin with `Parcelable` data model.
-- Two activities (`MainActivity`, `DetailActivity`).
-- Custom adapters (`FavoriteAdapter`, `RentedAdapter`).
-- Material 3 components and styles.
-- Fully in-memory data model (no persistence).
+- Two activities (`MainActivity`, `DetailActivity`) connected with the Activity Result API.
+- `RentalViewModel` + `SavedStateHandle` keeps balance, rentals, favourites, search and sort
+  across rotation, the dark-mode toggle, and process death.
+- Booking rules (≤ 400 cr per booking, enough balance, 1–7 days) live in one place: `BookingRules`.
+- `ListAdapter` + `DiffUtil` adapters (`FavoriteAdapter`, `RentedAdapter`).
+- Material 3 components and styles; edge-to-edge with system-bar insets handled.
+- No database or network: data is held in memory and in saved instance state.
 
 ---
 
 ##  Architecture
 
+```
 edu.swin.rentacar
 ├── data/
-│ └── CarRepository.kt
+│   └── CarRepository.kt     # fixed catalogue of 5 cars
 ├── model/
-│ ├── Car.kt
-│ └── Rental.kt
-├── MainActivity.kt
-├── DetailActivity.kt
+│   ├── BookingRules.kt      # credit limit / balance / day-range checks
+│   ├── Car.kt
+│   └── Rental.kt
+├── MainActivity.kt          # browse, search, sort, favourites, rentals
+├── DetailActivity.kt        # choose days, validate, return result
+├── RentalViewModel.kt       # all main-screen state
 ├── FavoriteAdapter.kt
 ├── RentedAdapter.kt
-└── res/
-├── layout/
-├── drawable/
-├── values/
-└── menu/
+└── Insets.kt                # edge-to-edge padding helper
+res/ → layout/, drawable/, values/, menu/
+```
 
 ---
 
@@ -96,7 +98,14 @@ edu.swin.rentacar
 | Cancel booking | Returns to main without deduction |
 | Add/remove favourite | Heart toggles and item appears/disappears |
 | Swipe favourite/rental | Item removed with toast confirmation |
-| Toggle dark mode | Theme switches for both screens |
+| Toggle dark mode / rotate | Theme switches; balance, rentals and favourites are kept |
+
+Automated unit tests (`app/src/test`) cover the booking rules and the ViewModel
+(booking, refunds, search + sort, favourites, state restoration):
+
+```bash
+./gradlew testDebugUnitTest
+```
 
 ---
 
@@ -108,7 +117,7 @@ edu.swin.rentacar
 - **Two reusable styles** for typography (`TextHeadline`, `TextBody`).
 - **Responsive** layouts and scrollable content ensure usability on small screens.
 
-=
+---
 
 ## 🧩 Acknowledgements
 

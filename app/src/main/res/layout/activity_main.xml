@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -13,9 +15,9 @@
 
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:layout_marginTop="?attr/actionBarSize">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
         <LinearLayout
             android:orientation="vertical"
@@ -128,19 +130,20 @@
                             android:layout_height="48dp"
                             android:padding="12dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="@string/favorite"
-                            android:src="@drawable/ic_heart"/>
+                            android:contentDescription="@string/add_to_favorites"
+                            android:src="@drawable/ic_heart_outline"
+                            app:tint="?attr/colorPrimary"/>
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnNext"
-                            style="@style/ButtonSecondary"
+                            style="@style/CardButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/next"/>
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnRent"
-                            style="@style/ButtonPrimary"
+                            style="@style/CardButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/rent"/>
@@ -158,10 +161,9 @@
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvFavorites"
                 android:layout_width="match_parent"
-                android:layout_height="96dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"/>
 
-            <!-- NEW: My Rentals section -->
             <TextView
                 style="@style/TextHeadline"
                 android:layout_width="wrap_content"
@@ -178,4 +180,4 @@
 
         </LinearLayout>
     </ScrollView>
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+</LinearLayout>
